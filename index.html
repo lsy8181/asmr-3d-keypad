@@ -109,6 +109,7 @@ kbd{font-family:var(--font-key);font-size:11px;border:1px solid var(--line);bord
 .line.fx{margin-left:28px;background:#08080a;border-style:dashed}
 .fxhead{font-size:13px;color:var(--dim)}
 .llen{width:5.5ch;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px}
+.lrange{width:25ch;max-width:100%;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font:inherit;font-size:13px}
 .lnum{border:none;font-family:var(--font-key);font-size:20px;min-width:2.2ch;text-align:right;color:var(--dim);padding:0;align-self:flex-start}
 .line.next .lnum,.line.now .lnum{color:var(--glow)}
 .lbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
@@ -210,6 +211,13 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
     <button class="sbtn" id="addLine" type="button">+ 대사 추가</button>
     <button class="sbtn" id="addFx" type="button">+ 효과음 추가</button>
     <label for="fxVol">효과음 음량</label><input type="range" id="fxVol" min="0" max="100" value="80"><output id="fxVolOut" for="fxVol">80</output>
+  </div>
+  <div class="srow" id="posAll" role="group" aria-label="목소리 위치 한꺼번에 바꾸기" hidden>
+    <span>목소리 위치 한꺼번에</span>
+    <label>대사 번호 <input type="text" class="lrange" id="posRange" placeholder="비우면 전체 · 예: 1-20, 25" autocomplete="off"></label>
+    <label>위치 <select id="posTo"></select></label>
+    <button class="sbtn" id="posApply" type="button">적용</button>
+    <button class="sbtn" id="posUndo" type="button" hidden>되돌리기</button>
   </div>
   <div class="file" id="studioMsg" aria-live="polite"></div>
   <div class="empty" id="linesEmpty">아직 대사가 없습니다. "+ 대사 추가"와 "+ 효과음 추가"를 누르거나, 아래에 대본을 붙여넣어 한꺼번에 추가하세요.</div>
@@ -963,6 +971,7 @@ function renderLines(){
     linesEl.appendChild(el);
   });
   $("linesEmpty").hidden=lines.length>0;
+  $("posAll").hidden=!lines.some(function(L){return L.type==="line"});
   markLines(); renderBar();
 }
 function markLines(){
@@ -1051,6 +1060,40 @@ $("bulkAdd").addEventListener("click",function(){
   if(!rows.length){msg.textContent="붙여넣을 대본을 먼저 적어 주세요. 한 줄이 대사 하나가 됩니다."; return}
   rows.forEach(function(r){newLine(r)}); ta.value=""; dbSaveAll(); renderLines();
   msg.textContent="대사 "+rows.length+"개를 추가했습니다."+(cut?" 괄호 안 지문 "+cut+"개는 뺐습니다.":"");
+});
+/* 목소리 위치 한꺼번에 바꾸기: 번호를 비우면 전체, "1-20, 25"처럼 적으면 그 대사만. 효과음 위치는 그대로 둠 */
+var posBefore=null;
+$("posTo").innerHTML=opts(POS,"4");
+function parseRange(str,max){
+  var on={}, s=str.replace(/\s*[-~–]\s*/g,"-").replace(/번/g,"").trim();
+  if(!s||s==="전체"){for(var i=1;i<=max;i++) on[i]=true; return on}
+  var parts=s.split(/[,\s]+/).filter(Boolean);
+  for(var p=0;p<parts.length;p++){
+    var m=/^(\d+)(?:-(\d+))?$/.exec(parts[p]); if(!m) return null;
+    var a=+m[1], b=m[2]?+m[2]:a, lo=Math.max(1,Math.min(a,b)), hi=Math.min(max,Math.max(a,b));
+    for(var n=lo;n<=hi;n++) on[n]=true;
+  }
+  return on;
+}
+/* 목록을 새로 그리지 않고 선택 상자만 바꿈 (녹음 중이어도 버튼이 살아 있게) */
+function setLinePos(L,pos){L.pos=pos; var s=$("p_"+L.id); if(s) s.value=pos}
+function applyPosAll(){
+  var on=parseRange($("posRange").value,countLines()), to=$("posTo").value;
+  if(!on){msg.textContent="대사 번호는 1-20, 25처럼 적어 주세요. 비워 두면 전체가 바뀝니다."; return}
+  var hit=lines.filter(function(L){return L.type==="line"&&on[L.no]});
+  if(!hit.length){msg.textContent="그 번호의 대사가 없습니다. 대사는 "+countLines()+"번까지 있습니다."; return}
+  posBefore=hit.map(function(L){return {id:L.id,pos:L.pos}});
+  hit.forEach(function(L){setLinePos(L,to)});
+  dbSaveAll(); renderBar(); $("posUndo").hidden=false;
+  msg.textContent="대사 "+hit.length+"개의 목소리 위치를 \""+label(POS,to)+"\"(으)로 바꿨습니다.";
+}
+$("posApply").addEventListener("click",applyPosAll);
+$("posRange").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.isComposing){e.preventDefault(); e.stopPropagation(); applyPosAll()}});
+$("posUndo").addEventListener("click",function(){
+  if(!posBefore) return;
+  posBefore.forEach(function(o){lines.forEach(function(L){if(L.id===o.id) setLinePos(L,o.pos)})});
+  posBefore=null; this.hidden=true; dbSaveAll(); renderBar();
+  msg.textContent="목소리 위치를 바꾸기 전으로 되돌렸습니다.";
 });
 $("fxVol").addEventListener("input",function(){
   fxVol=this.value/100; $("fxVolOut").textContent=this.value;
