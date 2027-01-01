@@ -137,7 +137,9 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
 #eCursor{display:none;position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50;mix-blend-mode:difference}
 @media (hover:hover) and (pointer:fine){body.eating,body.eating *{cursor:none!important}body.eating #eCursor{display:block}}
 #viewEat{align-items:flex-start}
-.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.slotb{border:1px dashed var(--line);border-radius:8px;padding:5px 2px;text-align:center;font-size:10.5px;color:#66666d;display:flex;flex-direction:column;line-height:1.4}.slotb b{font-family:var(--font-key);font-weight:500;font-size:14px}.slotb.full{border-style:solid;color:var(--dim)}.slotb.full b{color:var(--ink)}.slotb.full:hover{border-color:#77777f}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.slotb{border:1px dashed var(--line);border-radius:8px;padding:5px 2px;text-align:center;font-size:10.5px;color:#66666d;display:flex;flex-direction:column;line-height:1.4}.slotb b{font-family:var(--font-key);font-weight:500;font-size:14px}.slotb.full{border-style:solid;color:var(--dim)}.slotb.full b{color:var(--ink)}.slotb.full:hover{border-color:#77777f}.slotb .sp{border:none;padding:0;display:flex;flex-direction:column;align-items:center;color:inherit;font-size:inherit;line-height:1.4}.slotb .sa{display:flex;justify-content:center;gap:4px;margin-top:3px}.slotb .sa button{border:none;padding:1px 7px;font-size:13px;color:var(--dim);border-radius:6px}.slotb .sa button:hover{color:var(--ink);background:#222226}
+.rectools{display:inline-flex;gap:6px;margin:0 6px}.setg{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;font-size:13px}.setg .llen{width:100%;min-width:0}
+
 .rec.invite:not(.live){border-color:var(--glow);color:var(--glow);animation:inv 1.6s ease-in-out infinite}@keyframes inv{50%{background:#2a2620}}@media (prefers-reduced-motion:reduce){.rec.invite{animation:none}}
 .estage{position:relative;max-width:600px}
 #eMain{width:auto;max-width:100%;height:auto;max-height:max(340px,calc(100vh - 330px));cursor:pointer}
@@ -280,7 +282,12 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
       <div class="etime" id="eTime">20% 더 먹기</div>
       <div class="prog"><i id="eProg"></i></div>
       <div class="srow"><button class="sbtn" id="eUp" type="button">지금 레벨 업</button><button class="sbtn" id="eReset" type="button">처음부터</button></div>
-      <div class="srow"><label for="eSetLv">레벨</label><input type="number" class="llen" id="eSetLv" min="1" max="99" value="1"><label for="eSetLeft">남은 뇌</label><input type="number" class="llen" id="eSetLeft" min="4" max="100" value="100" style="width:7ch">% <button class="sbtn" id="eSet" type="button">맞추기</button></div>
+      <details class="paste"><summary>다른 탭에서 이어받기 (레벨·조각·인형 맞추기)</summary><div><div class="setg">
+        <label for="eSetLv">레벨</label><input type="number" class="llen" id="eSetLv" min="1" max="99" value="1">
+        <label for="eSetLeft">남은 뇌 %</label><input type="number" class="llen" id="eSetLeft" min="4" max="100" value="100">
+        <label for="eSetTotal">먹은 조각</label><input type="number" class="llen" id="eSetTotal" min="0" value="0">
+        <label for="eSetDolls">다 먹은 인형</label><input type="number" class="llen" id="eSetDolls" min="0" value="0">
+      </div><button class="sbtn" id="eSet" type="button">맞추기</button></div></details>
       <div class="srow"><label for="eStep">레벨 업 기준</label><select id="eStep"><option value="10">뇌 10%마다</option><option value="20" selected>뇌 20%마다</option><option value="25">뇌 25%마다</option><option value="50">뇌 50%마다</option><option value="100">뇌 하나 다 먹을 때마다</option></select></div>
     </div>
     <div class="group">
@@ -835,9 +842,15 @@ function recToggle(btn,idle,onDone){
     rec={mr:mr,btn:btn};
     mr.ondataavailable=function(e){if(e.data&&e.data.size) chunks.push(e.data)};
     mr.onstop=function(){
-      clearInterval(tk); rec=null; btn.classList.remove("live"); btn.textContent=idle;
+      var how=rec&&rec.how; clearInterval(tk); rec=null; btn.classList.remove("live"); btn.textContent=idle; if(tools.parentNode) tools.parentNode.removeChild(tools);
+      if(how==="redo"){recToggle(btn,idle,onDone); return}
+      if(how==="cancel"){msg.textContent="녹음을 취소했습니다."; return}
       onDone(new Blob(chunks,{type:mr.mimeType}));
     };
+    /* 녹음 중에 옆에 뜨는 버튼: 마음에 안 들면 지금 것을 버리고 바로 처음부터 */
+    var tools=document.createElement("span"); tools.className="rectools"; tools.innerHTML='<button type="button" class="sbtn" data-h="redo">↺ 처음부터 다시</button><button type="button" class="sbtn" data-h="cancel">취소</button>';
+    tools.addEventListener("click",function(e){var b=e.target.closest("button"); e.stopPropagation(); if(b&&rec&&rec.mr===mr){rec.how=b.dataset.h; mr.stop()}});
+    btn.parentNode.insertBefore(tools,btn.nextSibling);
     mr.start(); btn.classList.add("live");
     var tick=function(){var s=Math.floor((performance.now()-t0)/1000); btn.textContent="■ 끝내기 "+Math.floor(s/60)+":"+("0"+s%60).slice(-2); if(s>=120) mr.stop()};
     tick(); tk=setInterval(tick,250);
@@ -1668,7 +1681,7 @@ function eatBuf(cb){
   SLOTS.forEach(function(s){slotBuf(s,function(){if(--left===0){if(pickSlot()) cb(pickSlot); else msg.textContent="녹음을 불러오지 못했습니다. 다시 녹음해 주세요."}})});
 }
 function renderSlots(){
-  var h=""; for(var i=0;i<SLOT_MAX;i++){var s=SLOTS[i]; h+=s?'<button type="button" class="slotb full" data-i="'+i+'" title="눌러서 들어보기"><b>'+(i+1)+'</b><span>LV '+s.lv+' · '+(s.dur||0).toFixed(1)+'초</span></button>':'<div class="slotb"><b>'+(i+1)+'</b><span>비어 있음</span></div>'}
+  var h=""; for(var i=0;i<SLOT_MAX;i++){var s=SLOTS[i]; h+=s?'<div class="slotb full" data-i="'+i+'"><button type="button" class="sp" data-a="play" title="들어보기"><b>'+(i+1)+'</b><span>LV '+s.lv+' · '+(s.dur||0).toFixed(1)+'초</span></button><span class="sa"><button type="button" data-a="redo" title="이 칸만 다시 녹음" aria-label="'+(i+1)+'번 다시 녹음">↺</button><button type="button" data-a="del" title="지우기" aria-label="'+(i+1)+'번 지우기">✕</button></span></div>':'<div class="slotb"><b>'+(i+1)+'</b><span>비어 있음</span></div>'}
   $("eSlots").innerHTML=h;
 }
 var FADE_IN=new Float32Array(32), FADE_OUT=new Float32Array(32);
@@ -1910,8 +1923,8 @@ function loadEat(){
   if(d.b&&d.b.length) rebuildBrain(d.b.map(function(q){return {p:[q[0],q[1],q[2]],r:q[3]}})); renderEat();
 }
 setInterval(saveEat,1500); window.addEventListener("pagehide",function(){saveEat(true)});
-$("eSet").addEventListener("click",function(){resumeAt(+$("eSetLv").value,+$("eSetLeft").value); msg.textContent="LV "+EAT.lv+", 남은 뇌 "+Math.round(EAT.left*100)+"%로 맞췄습니다."});
-["eSetLv","eSetLeft"].forEach(function(id){$(id).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault(); e.stopPropagation(); $("eSet").click()}})});
+$("eSet").addEventListener("click",function(){EAT.total=Math.max(0,Math.round(+$("eSetTotal").value)||0); EAT.dolls=Math.max(0,Math.round(+$("eSetDolls").value)||0); resumeAt(+$("eSetLv").value,+$("eSetLeft").value); msg.textContent="LV "+EAT.lv+", 남은 뇌 "+Math.round(EAT.left*100)+"%, "+EAT.total+"조각, 인형 "+EAT.dolls+"개로 맞췄습니다."});
+["eSetLv","eSetLeft","eSetTotal","eSetDolls"].forEach(function(id){$(id).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault(); e.stopPropagation(); $("eSet").click()}})});
 $("eReset").addEventListener("click",function(){EAT.lv=1; EAT.total=0; EAT.dolls=0; EAT.prog=0; resetBrain(); if(EAT.src==="mic"&&EAT.micG) aimNext(null,0); kick(); paintThumbs(); renderEat()});
 $("eStep").addEventListener("change",function(){EAT.step=+this.value; EAT.prog=Math.min(EAT.prog,EAT.step-1); renderEat()});
 $("eVol").addEventListener("input",function(){var T=byId("eat"); T.vol=this.value/100; $("eVolOut").textContent=this.value; push(T)});
@@ -1919,21 +1932,29 @@ $("eSens").addEventListener("input",function(){EAT.sens=+this.value; $("eSensOut
 $("eFollow").addEventListener("change",function(){EAT.follow=this.checked; renderEat()});
 $("eAuto").addEventListener("change",function(){EAT.auto=this.checked; EAT.autoAt=0; EAT.nextAuto=performance.now()+600; if(EAT.auto) startEatAudio()});
 $("eSrc").addEventListener("click",function(e){var b=e.target.closest("button"); if(b&&!b.disabled) setSrc(b.dataset.src)});
-$("eSlots").addEventListener("click",function(e){   /* 들어보기 */
-  var b=e.target.closest("button"); if(!b||!startEatAudio()) return;
-  slotBuf(SLOTS[+b.dataset.i],function(buf){if(!buf) return; var s=ctx.createBufferSource(); s.buffer=buf; s.connect(master); s.start(0,0,Math.min(4,buf.duration))});
+var slotSrc=null;
+$("eSlots").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return; var i=+b.closest(".slotb").dataset.i, S=SLOTS[i], a=b.dataset.a;
+  if(a==="redo"){if(rec){msg.textContent="지금 녹음을 먼저 끝내 주세요."; return} recordMouth(S); return}
+  if(a==="del"){SLOTS.splice(i,1); saveSlots(); renderSlots(); if(!SLOTS.length&&EAT.src==="mine") setSrc("clip"); renderEat(); msg.textContent=(i+1)+"번 녹음을 지웠습니다."; return}
+  if(!startEatAudio()) return;
+  slotBuf(S,function(buf){if(!buf) return; if(slotSrc){try{slotSrc.stop()}catch(x){}} slotSrc=ctx.createBufferSource(); slotSrc.buffer=buf; slotSrc.connect(master); slotSrc.start(0,0,Math.min(6,buf.duration))});
 });
-$("eRec").addEventListener("click",function(){
+/* old 가 있으면 그 칸만 새 녹음으로 바꾸고, 없으면 맨 뒤에 쌓음 */
+function recordMouth(old){
   recToggle($("eRec"),"● 먹는 소리 녹음",function(blob){
     msg.textContent="녹음을 정리하는 중…";
     blob.arrayBuffer().then(function(ab){return ctx.decodeAudioData(ab)}).then(function(b){
-      b=processRec(b); if(b.duration<.3){msg.textContent="녹음이 너무 짧습니다. 다시 녹음해 주세요."; return}
-      var full=SLOTS.length>=SLOT_MAX; SLOTS.push({blob:blob,buf:b,lv:EAT.lv,dur:b.duration}); if(full) SLOTS.shift();
+      b=processRec(b); if(b.duration<.3){msg.textContent="녹음이 너무 짧습니다. 다시 녹음해 주세요."+(old?" 전에 녹음한 것은 그대로 있습니다.":""); return}
+      var N={blob:blob,buf:b,lv:EAT.lv,dur:b.duration}, at=old?SLOTS.indexOf(old):-1, full=false;
+      if(at>=0) SLOTS[at]=N; else{full=SLOTS.length>=SLOT_MAX; SLOTS.push(N); if(full) SLOTS.shift(); at=SLOTS.length-1}
       saveSlots(); renderSlots(); setSrc("mine"); $("eRec").classList.remove("invite");
-      msg.textContent=SLOTS.length+"번에 저장 ("+b.duration.toFixed(1)+"초, 씹는 소리 "+findChews(b).length+"개)"+(full?" · 가장 오래된 녹음은 지워졌습니다":"");
+      msg.textContent=(at+1)+"번에 저장 ("+b.duration.toFixed(1)+"초) · 마음에 안 들면 그 칸의 ↺를 누르세요"+(full?" · 가장 오래된 녹음은 지워졌습니다":"");
     }).catch(function(){msg.textContent="녹음을 불러오지 못했습니다. 다시 녹음해 주세요."});
   });
-});
+  if(old&&rec) msg.textContent=(SLOTS.indexOf(old)+1)+"번을 다시 녹음하는 중… 끝낼 때까지 전에 녹음한 것은 남아 있습니다.";
+}
+$("eRec").addEventListener("click",function(){recordMouth(null)});
 /* 휠: 위로 굴리면 빨리, 아래로 굴리면 천천히 (머리 그림 위에서) */
 document.querySelector(".estage").addEventListener("wheel",function(e){
   if(e.ctrlKey||!e.deltaY||(EAT.src==="mic"&&EAT.follow)) return; e.preventDefault();
