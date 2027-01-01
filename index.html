@@ -272,7 +272,7 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
   <div class="panel">
     <div>
       <h1>브레인 이팅</h1>
-      <p class="sub">숫자 키로 부위를 골라 먹거나, 뇌를 직접 눌러 그 자리를 베어 뭅니다. 소리는 먹은 자리에서 들리고, 깊이 파고들수록 머리 속으로 다가옵니다. 머리 그림 위에서 휠을 굴리면 먹는 속도가 바뀝니다. 아래 작은 그림은 보는 방향을 바꿉니다.</p>
+      <p class="sub">숫자 키로 부위를 골라 먹거나, 뇌를 직접 눌러 그 자리를 베어 뭅니다. 소리는 먹은 자리에서 들리고, 깊이 파고들수록 머리 속으로 다가옵니다. 머리 그림 위에서 휠을 굴리면 먹는 속도가 바뀌고, 느릴수록 한 입 소리가 길어집니다. 아래 작은 그림은 보는 방향을 바꿉니다.</p>
     </div>
     <div class="lvbox"><div class="lv">LV <b id="eLv">1</b></div><div><div id="eBiteInfo" class="sub"></div><div id="eTotal" class="sub"></div></div></div>
     <div class="group">
@@ -280,6 +280,7 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
       <div class="etime" id="eTime">20% 더 먹기</div>
       <div class="prog"><i id="eProg"></i></div>
       <div class="srow"><button class="sbtn" id="eUp" type="button">지금 레벨 업</button><button class="sbtn" id="eReset" type="button">처음부터</button></div>
+      <div class="srow"><label for="eSetLv">레벨</label><input type="number" class="llen" id="eSetLv" min="1" max="99" value="1"><label for="eSetLeft">남은 뇌</label><input type="number" class="llen" id="eSetLeft" min="4" max="100" value="100" style="width:7ch">% <button class="sbtn" id="eSet" type="button">맞추기</button></div>
       <div class="srow"><label for="eStep">레벨 업 기준</label><select id="eStep"><option value="10">뇌 10%마다</option><option value="20" selected>뇌 20%마다</option><option value="25">뇌 25%마다</option><option value="50">뇌 50%마다</option><option value="100">뇌 하나 다 먹을 때마다</option></select></div>
     </div>
     <div class="group">
@@ -293,7 +294,9 @@ details.paste>div{display:flex;flex-direction:column;gap:8px;margin-top:10px;ali
         <div class="sliders"><label for="eSens">민감도</label><input type="range" id="eSens" min="5" max="95" value="55"><output id="eSensOut" for="eSens">55</output></div>
       </div>
       <div class="sliders"><label for="eFeel">깊이감</label><input type="range" id="eFeel" min="0" max="100" value="50"><output id="eFeelOut" for="eFeel">50</output></div>
-      <div class="sliders" id="eSpeedRow"><label for="eSpeed">먹는 속도</label><input type="range" id="eSpeed" min="0.5" max="1" step="0.05" value="1"><output id="eSpeedOut" for="eSpeed">1.0배</output></div>
+      <div class="sliders"><label for="eSize">한 입 크기</label><input type="range" id="eSize" min="50" max="200" step="5" value="100"><output id="eSizeOut" for="eSize">100%</output></div>
+      <div class="sliders"><label for="eLen">먹는 소리 길이</label><input type="range" id="eLen" min="4" max="30" value="12"><output id="eLenOut" for="eLen">1.2초</output></div>
+      <div class="sliders" id="eSpeedRow"><label for="eSpeed">먹는 속도</label><input type="range" id="eSpeed" min="0.3" max="1" step="0.05" value="1"><output id="eSpeedOut" for="eSpeed">1.0배</output></div>
       <div class="sliders"><label for="eVol">음량</label><input type="range" id="eVol" min="0" max="150" value="100"><output id="eVolOut" for="eVol">100</output></div>
       <label class="srow" id="eAutoRow"><input type="checkbox" id="eAuto"> 자동으로 먹기 (레벨이 오를수록 자주)</label>
       <label class="srow"><input type="checkbox" id="eOil" checked> 마우스로 문지르는 오일 마사지</label>
@@ -1343,7 +1346,7 @@ var EZ={
   crown:{name:"정수리",key:"5",pos:"5",n:[0,1,0]}
 };
 var EKEY={"8":"front","4":"left","6":"right","2":"back","5":"crown"}, EORDER=["front","left","right","back","crown"];
-var EAT={lv:1,total:0,dolls:0,step:20,prog:0,next:null,speed:null,feel:.5,src:"clip",zone:"front",follow:true,sens:55,auto:false,nextAuto:0,left:1,micG:null,busy:0};
+var EAT={lv:1,total:0,dolls:0,step:20,prog:0,next:null,speed:null,feel:.5,size:1,len:1.2,src:"clip",zone:"front",follow:true,sens:55,auto:false,nextAuto:0,left:1,micG:null,busy:0};
 
 /* ---------- 머리 모양 (600x620 좌표) ---------- */
 var HEAD_FACE="M300,62 C400,62 462,135 462,235 C462,300 452,350 440,400 C425,475 365,560 300,560 C235,560 175,475 160,400 C148,350 138,300 138,235 C138,135 200,62 300,62 Z";
@@ -1505,8 +1508,9 @@ function drawView(g,z,sc,lw,small){
 /* ---------- 방향이 바뀔 때: 앞 그림이 스르르 어두워지고 새 그림이 떠오름. 소리는 그동안 새 자리로 흘러감 ---------- */
 function scr(z,p){var V=VIEWS[z]; return [V.c[0]+dot3(p,V.r)*V.s[0],V.c[1]-dot3(p,V.u)*V.s[1]]}
 var rot=null, eCur="front";
+function shownLeft(z){var V=VIEWS[z], a=0, b=0; for(var i=0;i<EN*EN;i+=37) if(V.z0[i]>-5){b++; if(V.t[i]>0) a++} return b?a/b:0}   /* 그 방향에서 아직 남아 보이는 비율 */
 function startRot(to){
-  rot={from:eCur,to:to,k:0,last:performance.now(),D:900}; dent.a=0;
+  rot={from:eCur,to:to,k:0,last:performance.now(),D:EAT.slowTurn?2600:900}; EAT.slowTurn=false; dent.a=0;
   travelTo(to,rot.D/1000);
 }
 function rotStep(now){
@@ -1561,11 +1565,13 @@ function kick(){if(!rafOn){rafOn=true; requestAnimationFrame(paintMain)}}
 function paintThumbs(){EORDER.forEach(function(z){drawView($("et_"+z).getContext("2d"),z,.4,5,true)})}
 
 /* ---------- 베어 물기 ---------- */
-function biteR(){return .2}                                  /* 조각 크기는 레벨과 상관없이 같음 */
+function biteR(){return Math.min(.62,(.28+.04*(EAT.lv-1))*EAT.size)}   /* 레벨이 오를수록 한 입이 커짐. size는 슬라이더 배율 */
 function chewCount(){return Math.min(6,EAT.lv)}               /* 레벨마다 한 번 더, 최대 6번 */
-/* 속도(배): 레벨이 오르면 최고 속도가 올라가고, 휠로 0.5배 ~ 최고 속도 사이에서 고름. null이면 늘 최고 속도 */
-var SP_MIN=.5;
-function maxSpeed(){return Math.min(3.5,Math.pow(1/.88,EAT.lv-1))}
+/* 속도(배): 레벨이 오르면 최고 속도가 올라가고, 휠로 0.3배 ~ 최고 속도 사이에서 고름. null이면 늘 최고 속도 */
+var SP_MIN=.3;
+/* 천천히 먹을수록 한 입 소리가 길어짐 (최고 속도일 때가 슬라이더 길이 그대로) */
+function slowLen(){return Math.min(3.2,Math.pow(maxSpeed()/curSpeed(),.85))}
+function maxSpeed(){return Math.min(2,Math.pow(1/.88,EAT.lv-1))}
 function curSpeed(){return EAT.speed===null?maxSpeed():Math.min(EAT.speed,maxSpeed())}
 function setSpeed(v){EAT.speed=v>=maxSpeed()-.01?null:Math.max(SP_MIN,v); renderEat()}
 function chewGap(){return .46/curSpeed()}
@@ -1618,7 +1624,7 @@ function chew(z,pt){
   var done=EAT.left<.03; if(done) EAT.left=0;
   EAT.prog+=(was-EAT.left)*100;
   if(done){EAT.dolls++; resetBrain(); banner("다 먹었어요 · 새 머리 인형")}
-  if(EAT.prog>=EAT.step-.01){while(EAT.prog>=EAT.step-.01){EAT.prog=Math.max(0,EAT.prog-EAT.step); EAT.lv++} banner((done?"새 머리 인형 · ":"")+"LV "+EAT.lv+" · 더 빨리 먹어요"); invite()}
+  if(EAT.prog>=EAT.step-.01){while(EAT.prog>=EAT.step-.01){EAT.prog=Math.max(0,EAT.prog-EAT.step); EAT.lv++} banner((done?"새 머리 인형 · ":"")+"LV "+EAT.lv+" · 한 입이 더 커졌어요"); invite()}
   kick(); paintThumbs(); renderEat();
 }
 function banner(t){var b=$("eBanner"); b.textContent=t; if(b.animate) b.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.8},{opacity:0}],{duration:2600})}
@@ -1688,7 +1694,7 @@ function depthFx(dest){
     });
   }};
 }
-/* 씹는 소리마다 자리가 달라서 소리 통로 여섯 개를 돌려 씀. 다른 쪽으로 옮겨 갈 때는 소리가 앞 자리에서 새 자리로 머리 둘레를 따라 흘러감 */
+/* 씹는 소리마다 자리가 달라서 소리 통로 여덟 개를 돌려 씀. 다른 쪽으로 옮겨 갈 때는 소리가 앞 자리에서 새 자리로 머리 둘레를 따라 흘러감 */
 var eVoices=null, eLast=null, eTravel=null;
 function polar(f,q,e){   /* 거리와 각도를 따로 섞어서 둥글게 이동 */
   var r0=Math.hypot(f[0],f[1]), r1=Math.hypot(q[0],q[1]), a0=Math.atan2(f[1],f[0]), a1=Math.atan2(q[1],q[0]);
@@ -1716,7 +1722,7 @@ function putVoice(o,hard){
 }
 function voiceAt(z,p,end){
   if(!eVoices){
-    eVoices=[]; for(var m=0;m<3;m++){var P={vol:1,V:[{x:0,z:-1,g:0,c:0},{x:0,z:-1,g:0,c:0}],N:[voice(),voice()]}; eVoices.push({P:P,i:0,end:0},{P:P,i:1,end:0})}
+    eVoices=[]; for(var m=0;m<4;m++){var P={vol:1,V:[{x:0,z:-1,g:0,c:0},{x:0,z:-1,g:0,c:0}],N:[voice(),voice()]}; eVoices.push({P:P,i:0,end:0},{P:P,i:1,end:0})}
   }
   var o=eVoices.reduce(function(a,b){return b.end<a.end?b:a});
   o.q=soundAt(z,p); o.deep=depthOf(p); o.end=end; putVoice(o,true); eLast=o;
@@ -1751,12 +1757,19 @@ function eatBite(z,pt){
       if(!going&&i>0){var u=Math.random(); pace=u<.38?.45+Math.random()*.25:u<.72?.85+Math.random()*.3:1.3+Math.random()*.6}
       var gap=going?.34+Math.random()*.14:Math.max(.1,base*(i+1<chewCount()?pace:1)), at=ctx.currentTime+.08;
       var spd=!going&&i>0?(pace<.8?1.04+Math.random()*.12:pace>1.2?.86+Math.random()*.08:.96+Math.random()*.08):.985+Math.random()*.03;
-      var len=Math.min(c.len,Math.max(.24,gap*1.35)), from=Math.max(0,Math.min(c.at,buf.duration-len-.01)); len=Math.min(len,buf.duration-from);
-      var out=len/spd, v=voiceAt(z,p,at+out), s=ctx.createBufferSource(), g=ctx.createGain(), fin=Math.min(.03,out*.2), fout=Math.min(.2,out*.45);
-      s.buffer=buf; s.playbackRate.value=spd; g.gain.value=0;
-      var amp=(.85+Math.random()*.25)*Math.min(2,Math.sqrt(buf.chews[0].pk/c.pk))*(going?.55:1);   /* 아주 작은 소리만 조금 키움 */
-      g.gain.setValueCurveAtTime(FADE_IN.map(function(q){return q*amp}),at,fin); g.gain.setValueCurveAtTime(FADE_OUT.map(function(q){return q*amp}),at+out-fout,fout);
-      s.connect(g); g.connect(v.inp); s.start(at,from); s.stop(at+out+.02);
+      /* 녹음을 이어지는 그대로 길게 씀. 아주 촘촘히 씹을 때만 소리 통로 수에 맞춰 줄임 */
+      var len=going?Math.min(c.len,gap*1.35):Math.min(EAT.len*slowLen()*(.85+Math.random()*.3),Math.max(c.len,base*4.6));
+      var out=len/spd, v=voiceAt(z,p,at+out), from=0, t0=at, left=out, part=0, b2=buf, c2=c;
+      /* 녹음이 짧으면 다른 녹음(없으면 같은 녹음의 다른 부분)을 부드럽게 겹쳐 이어서 원하는 길이를 채움 */
+      while(left>.12&&part<12){
+        var st=Math.max(0,Math.min(c2.at,b2.duration-left*spd-.01)), sec=Math.min(left,(b2.duration-st)/spd); if(part===0) from=st;
+        var last=left-sec<.12, fin=part?Math.min(.14,sec*.4):Math.min(.03,sec*.2), fout=last?Math.min(going?.2:.45,sec*.45):Math.min(.14,sec*.4);
+        var s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=b2; s.playbackRate.value=spd; g.gain.value=0;
+        var amp=(.85+Math.random()*.25)*Math.min(2,Math.sqrt(b2.chews[0].pk/c2.pk))*(going?.55:Math.min(1,Math.pow(2*base/len,.35)));   /* 아주 작은 소리만 조금 키움 */
+        g.gain.setValueCurveAtTime(FADE_IN.map(function(q){return q*amp}),t0,fin); g.gain.setValueCurveAtTime(FADE_OUT.map(function(q){return q*amp}),t0+sec-fout,fout);
+        s.connect(g); g.connect(v.inp); s.start(t0,st); s.stop(t0+sec+.02);
+        if(last) break; t0+=sec-.12; left-=sec-.12; part++; b2=pick(); c2=nextChew(b2);
+      }
       EAT.busy=performance.now()+gap*1000;
       if(going){setTimeout(one,gap*1000); return}
       /* 씹는 소리 하나마다, 그 소리가 나는 자리의 뇌가 한 조각 사라짐 */
@@ -1812,13 +1825,14 @@ function leaveEat(){
 }
 
 /* ---------- 레벨: 뇌를 정한 퍼센트만큼 먹을 때마다 오름 ---------- */
-function levelUp(){EAT.lv++; EAT.prog=0; banner("LV "+EAT.lv+" · 더 빨리 먹어요"); invite(); renderEat()}
+function levelUp(){EAT.lv++; EAT.prog=0; banner("LV "+EAT.lv+" · 한 입이 더 커졌어요"); invite(); renderEat()}
 /* 레벨이 오를 때마다 새 입소리를 녹음하도록 버튼을 강조 */
 function invite(){$("eRec").classList.add("invite"); msg.textContent="LV "+EAT.lv+"! 새 입소리를 녹음해 보세요."+(SLOTS.length>=SLOT_MAX?" 가장 오래된 1번이 사라지고 뒤로 쌓입니다.":"")}
 function renderEat(){
   var mic=EAT.src==="mic", pc=Math.round(EAT.left*100);
   $("eLv").textContent=EAT.lv;
   $("eBiteInfo").textContent=(mic&&EAT.follow?"씹는 소리마다 "+chewCount()+"조각":"누를 때마다 "+chewCount()+"번 씹기 · 최고 속도 "+maxSpeed().toFixed(1)+"배");
+  $("eBiteInfo").textContent+=" · 한 입 크기 "+Math.round(biteR()/.28*100)+"%";
   var sp=curSpeed(); $("eSpeed").max=maxSpeed().toFixed(2); $("eSpeed").value=sp; $("eSpeedOut").textContent=sp.toFixed(1)+"배"; $("eSpTag").textContent=sp.toFixed(1)+"배"+(EAT.speed===null||sp>=maxSpeed()-.01?" (최고)":"");
   $("eSpeedRow").hidden=$("eSpWrap").hidden=mic&&EAT.follow;
   $("eTotal").textContent="지금까지 "+EAT.total+"조각 · 다 먹은 인형 "+EAT.dolls+"개";
@@ -1832,7 +1846,12 @@ function renderEat(){
 setInterval(function(){
   if($("viewEat").hidden) return;
   if(EAT.auto && G.playing && performance.now()>=EAT.nextAuto){
-    eatBite(EORDER[Math.floor(Math.random()*5)]);
+    /* 자동일 때는 한 방향을 오래 먹음. 약 40초마다, 또는 그쪽을 거의 다 먹었을 때만 천천히 다른 방향으로 (화면이 깜빡이지 않게) */
+    var az=EAT.zone, nw=performance.now(); if(!EAT.autoAt||az!==EAT.autoZone){EAT.autoAt=nw; EAT.autoZone=az}
+    if(nw-EAT.autoAt>40000||(nw-EAT.autoAt>12000&&shownLeft(az)<.25)){
+      var opt=EORDER.filter(function(q){return q!==az&&shownLeft(q)>.35}); if(opt.length){az=opt[Math.floor(Math.random()*opt.length)]; EAT.autoAt=nw; EAT.autoZone=az; EAT.slowTurn=true}
+    }
+    eatBite(az);
     EAT.nextAuto=performance.now()+(chewCount()*chewGap()+Math.max(.4,5-.6*(EAT.lv-1))*maxSpeed()/curSpeed()*(.75+Math.random()*.5))*1000;
   }
   renderEat();
@@ -1849,12 +1868,56 @@ eMain.addEventListener("click",function(e){
 });
 $("eViews").addEventListener("click",function(e){var b=e.target.closest("button"); if(b) setZone(b.dataset.z)});
 $("eUp").addEventListener("click",levelUp);
+/* ---------- 이어하기: 레벨·먹던 뇌·설정을 브라우저에 저장해 두고, 새로 열어도 그대로 이어짐 ---------- */
+function rebuildBrain(list){   /* 먹은 자국 전체를 한꺼번에 다시 그림 */
+  resetBrain(); bitesL=list;
+  alive=alive.filter(function(q){for(var i=0;i<list.length;i++){var p=list[i].p, a=q[0]-p[0], b=q[1]-p[1], c=q[2]-p[2]; if(a*a+b*b+c*c<=list[i].r*list[i].r) return false} return true});
+  EAT.left=alive.length/ALIVE_N;
+  EORDER.forEach(function(z){
+    var V=VIEWS[z], n=EN, L=list.map(function(b,k){var C=dot3(b.p,V.d); return [dot3(b.p,V.r),dot3(b.p,V.u),C,b.r*b.r,k,C+b.r]}).sort(function(a,b){return b[5]-a[5]});
+    for(var i=0;i<n*n;i++){
+      var z0=V.z0[i]; if(z0<-5) continue; var t=z0, id=-1, a=V.a[i], b=V.b[i], mv=true;
+      while(mv){mv=false; for(var j=0;j<L.length;j++){var s=L[j]; if(s[5]<t) break; var w=s[3]-(a-s[0])*(a-s[0])-(b-s[1])*(b-s[1]); if(w<=0) continue; w=Math.sqrt(w); if(t<=s[2]+w+1e-5&&t>s[2]-w+1e-5){t=s[2]-w; id=s[4]; mv=true}}}
+      if(t<=-z0){t=-9; id=-1} V.t[i]=t; V.id[i]=id;
+    }
+    shade(V,0,0,n-1,n-1);
+  });
+  kick(); paintThumbs(); renderEat();
+}
+function resumeAt(lv,left){   /* 레벨과 남은 뇌를 맞춤: 겉에서부터 고르게 먹은 상태를 만듦 */
+  EAT.lv=Math.max(1,Math.min(99,Math.round(lv)||1)); left=Math.max(4,Math.min(100,left||100))/100;
+  var list=[], al=alive; resetBrain(); al=alive.slice(); var r=Math.min(.34,biteR());
+  while(al.length/ALIVE_N>left && list.length<900){
+    var p=null, bd=-1; for(var i=0;i<14;i++){var q=al[Math.floor(Math.random()*al.length)], d=dot3(q,q); if(d>bd){bd=d; p=q}}
+    list.push({p:p,r:r*(.55+Math.random()*.3)}); var o=list[list.length-1]; al=al.filter(function(q){var a=q[0]-p[0],b=q[1]-p[1],c=q[2]-p[2]; return a*a+b*b+c*c>o.r*o.r});
+  }
+  rebuildBrain(list); EAT.prog=Math.min(EAT.step-1,((1-EAT.left)*100)%EAT.step); renderEat(); saveEat(true);
+}
+var lastSave="";
+function saveEat(force){
+  try{
+    var k=[EAT.lv,EAT.total,EAT.dolls,bitesL.length,EAT.step,EAT.size,EAT.len,EAT.feel,EAT.speed,EAT.src,$("eVol").value,$("eOilVol").value,OIL.on].join("|"); if(k===lastSave&&!force) return; lastSave=k;
+    localStorage.setItem("asmr-eat",JSON.stringify({lv:EAT.lv,total:EAT.total,dolls:EAT.dolls,prog:EAT.prog,step:EAT.step,size:EAT.size,len:EAT.len,feel:EAT.feel,speed:EAT.speed,src:EAT.src,vol:+$("eVol").value,oil:OIL.on,oilVol:+$("eOilVol").value,b:bitesL.map(function(q){return [+q.p[0].toFixed(3),+q.p[1].toFixed(3),+q.p[2].toFixed(3),+q.r.toFixed(3)]})}));
+  }catch(e){}
+}
+var eSaved=null;
+function loadEat(){
+  try{eSaved=JSON.parse(localStorage.getItem("asmr-eat")||"null")}catch(e){} var d=eSaved; if(!d||!d.lv) return;
+  ["lv","total","dolls","prog","step","size","len","feel"].forEach(function(k){if(typeof d[k]==="number"&&isFinite(d[k])) EAT[k]=d[k]}); EAT.speed=typeof d.speed==="number"?d.speed:null;
+  function put(id,v,ev){$(id).value=v; $(id).dispatchEvent(new Event(ev||"input"))}
+  put("eSize",EAT.size*100); put("eLen",EAT.len*10); put("eFeel",EAT.feel*100); $("eStep").value=String(EAT.step);
+  if(d.vol>=0) put("eVol",d.vol); if(d.oilVol>=0) put("eOilVol",d.oilVol); $("eOil").checked=OIL.on=d.oil!==false;
+  if(d.b&&d.b.length) rebuildBrain(d.b.map(function(q){return {p:[q[0],q[1],q[2]],r:q[3]}})); renderEat();
+}
+setInterval(saveEat,1500); window.addEventListener("pagehide",function(){saveEat(true)});
+$("eSet").addEventListener("click",function(){resumeAt(+$("eSetLv").value,+$("eSetLeft").value); msg.textContent="LV "+EAT.lv+", 남은 뇌 "+Math.round(EAT.left*100)+"%로 맞췄습니다."});
+["eSetLv","eSetLeft"].forEach(function(id){$(id).addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault(); e.stopPropagation(); $("eSet").click()}})});
 $("eReset").addEventListener("click",function(){EAT.lv=1; EAT.total=0; EAT.dolls=0; EAT.prog=0; resetBrain(); if(EAT.src==="mic"&&EAT.micG) aimNext(null,0); kick(); paintThumbs(); renderEat()});
 $("eStep").addEventListener("change",function(){EAT.step=+this.value; EAT.prog=Math.min(EAT.prog,EAT.step-1); renderEat()});
 $("eVol").addEventListener("input",function(){var T=byId("eat"); T.vol=this.value/100; $("eVolOut").textContent=this.value; push(T)});
 $("eSens").addEventListener("input",function(){EAT.sens=+this.value; $("eSensOut").textContent=this.value; $("eTh").style.left=(100-EAT.sens)+"%"});
 $("eFollow").addEventListener("change",function(){EAT.follow=this.checked; renderEat()});
-$("eAuto").addEventListener("change",function(){EAT.auto=this.checked; EAT.nextAuto=performance.now()+600; if(EAT.auto) startEatAudio()});
+$("eAuto").addEventListener("change",function(){EAT.auto=this.checked; EAT.autoAt=0; EAT.nextAuto=performance.now()+600; if(EAT.auto) startEatAudio()});
 $("eSrc").addEventListener("click",function(e){var b=e.target.closest("button"); if(b&&!b.disabled) setSrc(b.dataset.src)});
 $("eSlots").addEventListener("click",function(e){   /* 들어보기 */
   var b=e.target.closest("button"); if(!b||!startEatAudio()) return;
@@ -1877,6 +1940,8 @@ document.querySelector(".estage").addEventListener("wheel",function(e){
   setSpeed(curSpeed()*Math.exp(-Math.max(-100,Math.min(100,e.deltaMode?e.deltaY*33:e.deltaY))*.0009));
 },{passive:false});
 $("eFeel").addEventListener("input",function(){EAT.feel=this.value/100; $("eFeelOut").textContent=this.value; if(EAT.micG&&EAT.next) EAT.micG.fx.set(depthOf(EAT.next),150,soundAt(EAT.zone,EAT.next)[1])});
+$("eSize").addEventListener("input",function(){EAT.size=this.value/100; $("eSizeOut").textContent=this.value+"%"; renderEat()});
+$("eLen").addEventListener("input",function(){EAT.len=this.value/10; $("eLenOut").textContent=EAT.len.toFixed(1)+"초"});
 $("eSpeed").addEventListener("input",function(){setSpeed(+this.value)});
 
 /* ---------- 오일 마사지: 마우스로 뇌를 문지르면 그 자리에서 미끌거리는 소리 ----------
@@ -1975,11 +2040,11 @@ addTrack("line","대사","대사","line",4);
 addTrack("cuefx","대사 효과음","효과","tap",6).chip.hidden=true;   /* 스튜디오에서 지정한 효과음 전용, 버튼은 숨김 */
 byId("cuefx").vol=fxVol;
 addTrack("eat","브레인 이팅","냠","eat",4).chip.hidden=true;   /* 브레인 이팅 탭 전용 */
-buildEatStage(); renderEat();
+buildEatStage(); renderEat(); loadEat();
 drawSlots(); select(tracks[0]); setOn(tracks[0],true);
 renderLines();
 dbOpen(function(){dbLoad(function(rows){
-  rows=rows.filter(function(r){if(r.type==="eatsnd"){SLOTS=(r.slots||[{blob:r.blob,lv:1,dur:0}]).filter(function(s){return s.blob}); renderSlots(); renderEat(); return false} return true});
+  rows=rows.filter(function(r){if(r.type==="eatsnd"){SLOTS=(r.slots||[{blob:r.blob,lv:1,dur:0}]).filter(function(s){return s.blob}); renderSlots(); if(SLOTS.length&&(!eSaved||eSaved.src==="mine")) EAT.src="mine"; renderEat(); return false} return true});
   rows.forEach(function(r){var L=newLine(r.text,r.type==="sfx"?"sfx":"line"); L.id=r.id; L.pos=r.pos||"4"; L.sfx=r.sfx||"tap"; L.len=r.len||3; L.blob=r.blob||null; L.dur=r.dur||0});
   renderLines();
 })});
